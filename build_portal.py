@@ -22,11 +22,18 @@ if CURRENT_DIR not in sys.path:
 import data_lab4_patterns
 import data_lab5_patterns
 import data_quiz_scenarios
+import data_arabic_guides
+
+PATTERNS_WITH_ARABIC = []
+for p in data_lab4_patterns.LAB4_PATTERNS + data_lab5_patterns.LAB5_PATTERNS:
+    item = dict(p)
+    item["arabic"] = data_arabic_guides.ARABIC_GUIDES[p["id"]]
+    PATTERNS_WITH_ARABIC.append(item)
 
 ALL_DATA = {
     "subject": "Software Design Patterns — Labs 4 & 5",
     "subtitle": "Scenario Recognition + Java Implementation Quiz Trainer",
-    "patterns": data_lab4_patterns.LAB4_PATTERNS + data_lab5_patterns.LAB5_PATTERNS,
+    "patterns": PATTERNS_WITH_ARABIC,
     "scenarios": data_quiz_scenarios.QUIZ_SCENARIOS,
     "code_blanks": data_quiz_scenarios.CODE_BLANKS,
     "mcqs": data_quiz_scenarios.RAPID_MCQS,
@@ -42,7 +49,7 @@ HTML = f"""<!DOCTYPE html>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>SW Design Patterns — Labs 4 &amp; 5 Quiz &amp; Code Trainer</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
   <style>
     :root {{
       --bg-primary: #090d1a;
@@ -50,7 +57,9 @@ HTML = f"""<!DOCTYPE html>
       --accent-cyan: #06b6d4;
     }}
     * {{ font-family: 'Inter', sans-serif; }}
-    code, pre, textarea.code-editor, .mono {{ font-family: 'JetBrains Mono', monospace; }}
+    .rtl-ar, .rtl-ar * {{ font-family: 'Cairo', 'Inter', sans-serif; }}
+    .rtl-ar {{ direction: rtl; text-align: right; }}
+    code, pre, textarea.code-editor, .mono {{ font-family: 'JetBrains Mono', monospace; direction: ltr; }}
     body {{ background: var(--bg-primary); color: #e2e8f0; }}
     .card-3d {{ perspective: 1000px; }}
     .card-inner {{ transition: transform 0.55s; transform-style: preserve-3d; position: relative; }}
@@ -71,9 +80,10 @@ HTML = f"""<!DOCTYPE html>
   const ALL_DATA = {DATA_JSON};
 
   const STATE = {{
-    activeTab: 'scenarios', // lab4 | lab5 | scenarios | blanks | rapid | cheatsheet
+    activeTab: 'arabic', // arabic | scenarios | lab4 | lab5 | blanks | rapid | cheatsheet
+    arabicFilter: 'all', // all | 4 | 5
     activePatternIdx: {{ 4: 0, 5: 0 }},
-    patternSubTab: 'overview', // overview | blueprint | slides | flashcards
+    patternSubTab: 'arabic', // arabic | overview | blueprint | slides | flashcards
     flashcardIdx: 0,
     flashcardFlipped: false,
     masteredCards: new Set(JSON.parse(localStorage.getItem('sw_dp_mastered') || '[]')),
@@ -143,12 +153,78 @@ HTML = f"""<!DOCTYPE html>
     if (CODE_REGISTRY[key] !== undefined) copyCode(key, CODE_REGISTRY[key]);
   }}
 
+  function renderArabicGuideCard(pat, showJumpButtons) {{
+    const ar = pat.arabic;
+    const labList = ALL_DATA.patterns.filter(p => p.lab === pat.lab);
+    const labIdx = labList.findIndex(p => p.id === pat.id);
+    return `<div class="rtl-ar rounded-2xl border border-cyan-500/30 bg-slate-900/80 p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">${{ar.type_ar}}</span>
+          <h3 class="text-xl md:text-2xl font-extrabold text-white mt-1.5">${{pat.icon}} ${{ar.title_ar}}</h3>
+        </div>
+        ${{showJumpButtons ? `<div class="flex gap-2 flex-wrap" dir="ltr">
+          <button onclick="jumpToPatternView(${{pat.lab}}, ${{labIdx}}, 'blueprint')" class="px-3 py-1.5 rounded-lg bg-violet-700 hover:bg-violet-600 text-white text-xs font-semibold">🧱 Java Blueprint</button>
+          <button onclick="jumpToPatternView(${{pat.lab}}, ${{labIdx}}, 'slides')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-semibold">💻 Slide Code</button>
+        </div>` : ''}}
+      </div>
+
+      <div class="rounded-xl bg-cyan-950/25 border border-cyan-500/30 p-4">
+        <div class="text-cyan-300 font-bold text-sm mb-1">💡 الفكرة ببساطة:</div>
+        <p class="text-slate-200 text-sm md:text-base leading-relaxed">${{ar.simple_idea}}</p>
+      </div>
+
+      <div class="rounded-xl bg-emerald-950/20 border border-emerald-500/30 p-4">
+        <div class="text-emerald-300 font-bold text-sm mb-1">🎯 إزاي تلقطه في سؤال الامتحان بسرعة؟</div>
+        <p class="text-slate-200 text-sm md:text-base leading-relaxed">${{ar.spot_in_exam}}</p>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="text-violet-300 font-bold text-sm">📝 خطوات الفهم وكتابة الكود (خطوة بخطوة):</div>
+        <ol class="space-y-2">
+          ${{ar.steps.map(st => `
+            <li class="rounded-xl bg-black/30 border border-slate-800 p-3.5">
+              <div class="text-amber-300 font-bold text-sm mb-1">${{st.step}}</div>
+              <p class="text-slate-300 text-xs md:text-sm leading-relaxed">${{st.detail}}</p>
+            </li>`).join('')}}
+        </ol>
+      </div>
+
+      <div class="rounded-xl bg-rose-950/25 border border-rose-500/35 p-3.5">
+        <div class="text-rose-300 font-bold text-sm mb-1">⚠️ تركّاية الامتحان (أوعى تتلخبط!):</div>
+        <p class="text-slate-200 text-xs md:text-sm leading-relaxed">${{ar.watch_out}}</p>
+      </div>
+    </div>`;
+  }}
+
+  function renderArabicTab() {{
+    const list = ALL_DATA.patterns.filter(p => STATE.arabicFilter === 'all' || String(p.lab) === STATE.arabicFilter);
+    return `<div class="fade-in space-y-5">
+      <div class="rtl-ar rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-emerald-300 font-extrabold text-xl md:text-2xl">📖 الشرح المبسط بالعربي وبالخطوات (Lab 4 &amp; Lab 5)</h2>
+          <p class="text-slate-300 text-sm mt-1">افهم فكرة كل باترن ببساطة، إزاي تلقطه من وصف السؤال، وخطوات كتابة كود الـ Java بتاعه بالترتيب.</p>
+        </div>
+        <div class="flex gap-2" dir="ltr">
+          ${{[['all','الكل (6)'],['4','Lab 4 (3)'],['5','Lab 5 (3)']].map(([k,lbl]) => `
+            <button onclick="setArabicFilter('${{k}}')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${{STATE.arabicFilter===k ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}}">${{lbl}}</button>
+          `).join('')}}
+        </div>
+      </div>
+
+      <div class="space-y-6">
+        ${{list.map(pat => renderArabicGuideCard(pat, true)).join('')}}
+      </div>
+    </div>`;
+  }}
+
   function renderLabPatterns(labNum) {{
     const list = ALL_DATA.patterns.filter(p => p.lab === labNum);
     const idx = STATE.activePatternIdx[labNum] || 0;
     const pat = list[idx] || list[0];
 
     const subTabs = [
+      ['arabic', '📖 شرح بالعربي'],
       ['overview', '🎯 Spot & Rules'],
       ['blueprint', '🧱 Blueprint & Skeleton'],
       ['slides', '💻 Slide Java Code'],
@@ -156,7 +232,9 @@ HTML = f"""<!DOCTYPE html>
     ];
 
     let bodyHtml = '';
-    if (STATE.patternSubTab === 'overview') {{
+    if (STATE.patternSubTab === 'arabic') {{
+      bodyHtml = `<div class="fade-in">${{renderArabicGuideCard(pat, false)}}</div>`;
+    }} else if (STATE.patternSubTab === 'overview') {{
       bodyHtml = `<div class="space-y-4 fade-in">
         <div class="rounded-2xl border border-cyan-500/30 bg-cyan-950/20 p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -617,6 +695,7 @@ HTML = f"""<!DOCTYPE html>
 
   function renderApp() {{
     const tabs = [
+      ['arabic', '📖 الشرح بالعربي'],
       ['scenarios', '🎯 Scenario + Code Quiz'],
       ['lab4', '🧱 Lab 4 (Decorator, Facade, Adapter)'],
       ['lab5', '🌉 Lab 5 (Bridge, Flyweight, Strategy)'],
@@ -646,7 +725,8 @@ HTML = f"""<!DOCTYPE html>
       </header>
 
       <main class="max-w-7xl mx-auto px-4 py-6">
-        ${{STATE.activeTab === 'lab4' ? renderLabPatterns(4) :
+        ${{STATE.activeTab === 'arabic' ? renderArabicTab() :
+          STATE.activeTab === 'lab4' ? renderLabPatterns(4) :
           STATE.activeTab === 'lab5' ? renderLabPatterns(5) :
           STATE.activeTab === 'scenarios' ? renderScenarios() :
           STATE.activeTab === 'blanks' ? renderBlanks() :
@@ -663,6 +743,14 @@ HTML = f"""<!DOCTYPE html>
 
   // Actions
   function setMainTab(t) {{ STATE.activeTab = t; renderApp(); window.scrollTo(0,0); }}
+  function setArabicFilter(f) {{ STATE.arabicFilter = f; renderApp(); }}
+  function jumpToPatternView(lab, idx, sub) {{
+    STATE.activeTab = lab === 4 ? 'lab4' : 'lab5';
+    STATE.activePatternIdx[lab] = idx;
+    STATE.patternSubTab = sub;
+    renderApp();
+    window.scrollTo(0, 0);
+  }}
   function selectPattern(lab, idx) {{ STATE.activePatternIdx[lab] = idx; STATE.flashcardIdx = 0; STATE.flashcardFlipped = false; renderApp(); }}
   function setPatternSubTab(t) {{ STATE.patternSubTab = t; STATE.flashcardIdx = 0; STATE.flashcardFlipped = false; renderApp(); }}
   function flipCard() {{ STATE.flashcardFlipped = !STATE.flashcardFlipped; renderApp(); }}
