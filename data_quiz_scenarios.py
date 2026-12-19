@@ -795,6 +795,930 @@ public class Main {
     }
 }""",
     },
+    {
+        "id": "SC-13",
+        "lab": 1,
+        "difficulty": "Core",
+        "title": "Online Shopping Users & Payment Methods (Lab 1 Hands-On)",
+        "description": "Design an online shopping system supporting normal `User` and `VIPUser` (Inheritance). All users encapsulate `username`, `balance`, and a `password` (>= 8 chars). Users recharge their balance using a `PaymentMethod` interface (`CreditCard`, `Paypal`, `Cash`) switchable at runtime (Abstraction). `VIPUser` receives 50% extra balance on recharge (Polymorphism).",
+        "correct_pattern": "oop_pillars",
+        "why": "Combines all 4 OOP pillars from Lab 1: Encapsulation (`private password`, `isValidPassword`), Abstraction (`PaymentMethod`), Inheritance (`VIPUser extends User`), and Runtime Polymorphism (`@Override rechargeBalance`).",
+        "wrong_reasons": {
+            "singleton": "Multiple users exist; this is about modeling User + VIPUser with the 4 OOP pillars.",
+            "strategy": "While PaymentMethod looks similar to Strategy, the problem explicitly tests Encapsulation, Inheritance, Abstraction, and Polymorphism together (Lab 1 Hands-On).",
+        },
+        "checklist": [
+            "Interface `PaymentMethod` with `void pay(double amount)` + `CreditCard`, `Paypal`",
+            "Base `User` with `private` password validated (`length() >= 8`), `protected double balance`",
+            "`changePaymentMethod(PaymentMethod)` and `rechargeBalance(double amount)`",
+            "`VIPUser extends User` overriding `rechargeBalance` with `amount * 1.5` via `super.rechargeBalance(...)`",
+        ],
+        "starter_code": """// Write PaymentMethod interface, User base class, VIPUser subclass, and Main
+""",
+        "solution_code": """interface PaymentMethod {
+    void pay(double amount);
+}
+
+class CreditCard implements PaymentMethod {
+    @Override public void pay(double amount) { System.out.println("Paid via CreditCard: " + amount); }
+}
+
+class Paypal implements PaymentMethod {
+    @Override public void pay(double amount) { System.out.println("Paid via Paypal: " + amount); }
+}
+
+class User {
+    private String username;
+    private String password;
+    private PaymentMethod paymentMethod;
+    protected double balance;
+
+    public User(String username, String password, PaymentMethod pm, double balance) {
+        this.username = username;
+        if (isValidPassword(password)) this.password = password;
+        this.paymentMethod = pm;
+        this.balance = balance;
+    }
+
+    private boolean isValidPassword(String p) { return p != null && p.length() >= 8; }
+    public void changePaymentMethod(PaymentMethod pm) { this.paymentMethod = pm; }
+    public void rechargeBalance(double amount) {
+        paymentMethod.pay(amount);
+        this.balance += amount;
+    }
+}
+
+class VIPUser extends User {
+    public VIPUser(String u, String p, PaymentMethod pm, double b) { super(u, p, pm, b); }
+    @Override
+    public void rechargeBalance(double amount) {
+        super.rechargeBalance(amount * 1.5);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        User u = new User("Ali", "12345678", new CreditCard(), 100);
+        User vip = new VIPUser("Omar", "password456", new Paypal(), 200);
+        u.rechargeBalance(50);
+        vip.rechargeBalance(100);
+    }
+}""",
+    },
+    {
+        "id": "SC-14",
+        "lab": 2,
+        "difficulty": "Core",
+        "title": "Refactor OrderProcessor for SOLID (Lab 2 Hands-On)",
+        "description": "`OrderProcessor.processOrder(customerType, amount)` currently handles order processing, calculates Regular (10%) / Premium (20%) discounts using `if/else`, and directly creates `new EmailNotification()`. Refactor it to obey SRP, OCP, and DIP.",
+        "correct_pattern": "solid_principles",
+        "why": "Fixes 3 SOLID violations in Lab 2 Slides 34–41: SRP (separate discount & notification classes), OCP (replace `if/else` with `DiscountStrategy` interface), DIP (inject `DiscountStrategy` & `NotificationService` abstractions instead of `new EmailNotification()`).",
+        "wrong_reasons": {
+            "chain_of_responsibility": "We are refactoring SRP + OCP + DIP violations via dependency injection and interfaces, not forwarding requests along a handler chain.",
+            "facade": "OrderProcessor is not just hiding a subsystem; it has tangled responsibilities and hardcoded concrete dependencies.",
+        },
+        "checklist": [
+            "`DiscountStrategy` interface + `RegularCustomerDiscount` & `PremiumCustomerDiscount` (OCP)",
+            "`NotificationService` interface + `EmailNotification` (DIP)",
+            "`OrderProcessor` accepts both abstractions via constructor (DIP) and only orchestrates order processing (SRP)",
+        ],
+        "starter_code": """// Write DiscountStrategy, NotificationService, concrete classes, and refactored OrderProcessor
+""",
+        "solution_code": """public interface DiscountStrategy {
+    double applyDiscount(double orderAmount);
+}
+
+public class RegularCustomerDiscount implements DiscountStrategy {
+    @Override public double applyDiscount(double orderAmount) { return orderAmount * 0.90; }
+}
+
+public class PremiumCustomerDiscount implements DiscountStrategy {
+    @Override public double applyDiscount(double orderAmount) { return orderAmount * 0.80; }
+}
+
+public interface NotificationService {
+    void send(String message);
+}
+
+public class EmailNotification implements NotificationService {
+    @Override public void send(String message) { System.out.println("Email: " + message); }
+}
+
+public class OrderProcessor {
+    private final DiscountStrategy discountStrategy;
+    private final NotificationService notificationService;
+
+    public OrderProcessor(DiscountStrategy discountStrategy, NotificationService notificationService) {
+        this.discountStrategy = discountStrategy;
+        this.notificationService = notificationService;
+    }
+
+    public void processOrder(double orderAmount) {
+        double finalAmount = discountStrategy.applyDiscount(orderAmount);
+        notificationService.send("Order placed. Final amount: " + finalAmount);
+    }
+}""",
+    },
+    {
+        "id": "SC-15",
+        "lab": 2,
+        "difficulty": "Core",
+        "title": "Single Accountant User in Company System (Lab 2 Hands-On)",
+        "description": "Your accounting system must ensure there is ONLY ONE `Accountant` object throughout the entire application lifetime (`firstName`, `lastName`, `salary`, and `info()`). External classes must NOT be able to call `new Accountant(...)`, and any two calls to retrieve the accountant must return the exact same instance.",
+        "correct_pattern": "singleton",
+        "why": "Enforcing a single sole instance globally while blocking external `new` with a `private` constructor and `public static getInstance()` = Singleton Pattern!",
+        "wrong_reasons": {
+            "flyweight": "Flyweight pools many distinct shared types in a HashMap by key; here there is strictly ONE sole instance of one class.",
+            "prototype": "Prototype clones new copies of objects; Singleton forbids creating more than one instance.",
+        },
+        "checklist": [
+            "`private static Accountant instance;` field",
+            "`private Accountant(...)` constructor so `new` fails outside",
+            "`public static Accountant getInstance()` with lazy initialization (`if (instance == null)`)",
+            "`Main` verifies `a1 == a2` and calls `info()`",
+        ],
+        "starter_code": """// Write Accountant Singleton class and Main test
+""",
+        "solution_code": """public class Accountant {
+    private static Accountant instance;
+    private String firstName;
+    private String lastName;
+    private double salary;
+
+    private Accountant(String firstName, String lastName, double salary) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.salary = salary;
+    }
+
+    public static Accountant getInstance() {
+        if (instance == null) {
+            instance = new Accountant("Ahmed", "Hassan", 15000.0);
+        }
+        return instance;
+    }
+
+    public void info() {
+        System.out.println(firstName + " " + lastName + " | Salary: " + salary);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Accountant a1 = Accountant.getInstance();
+        Accountant a2 = Accountant.getInstance();
+        a1.info();
+        System.out.println("Same instance? " + (a1 == a2));
+    }
+}""",
+    },
+    {
+        "id": "SC-16",
+        "lab": 2,
+        "difficulty": "Medium",
+        "title": "Electronics Store Device Cloning Registry (Lab 2 Hands-On)",
+        "description": "An electronics store sells `Laptop` and `Tablet` devices that share heavy configuration fields (`manufacturer`, `screenSize`, `ram`, `os`, `capacity`, `price`, `quantity`), all `private`. Instead of passing 7+ arguments every time a customer orders, store default templates in a `Registry` and clone them, customizing only `manufacturer` or `quantity`.",
+        "correct_pattern": "prototype",
+        "why": "Copying pre-configured private-field objects from a `Registry` via `Cloneable` & `clone()` without calling `new` with full parameters = Prototype Pattern!",
+        "wrong_reasons": {
+            "builder": "Builder constructs objects step-by-step from scratch; here we clone already-built template instances.",
+            "flyweight": "Customers mutate their cloned object's `manufacturer` and `quantity` independently — they need separate copies, not a shared immutable instance.",
+        },
+        "checklist": [
+            "`abstract class Device implements Cloneable` with `clone()` calling `super.clone()`",
+            "Concrete `Laptop` (with `keyboardType`) and `Tablet` subclasses",
+            "`Registry` with `HashMap<String, Device>` + `getClone(String key)`",
+            "`Client` clones `\"Laptop\"` (sets Lenovo) and `\"Tablet\"` (sets quantity 2)",
+        ],
+        "starter_code": """// Write Device (Cloneable), Laptop, Tablet, Registry, and Client
+""",
+        "solution_code": """import java.util.HashMap;
+
+abstract class Device implements Cloneable {
+    private String manufacturer, ram, os;
+    private float price;
+    private int quantity = 1;
+
+    public Device(String manufacturer, String ram, String os, float price) {
+        this.manufacturer = manufacturer;
+        this.ram = ram;
+        this.os = os;
+        this.price = price;
+    }
+
+    public void setManufacturer(String m) { this.manufacturer = m; }
+    public void setQuantity(int q) { this.quantity = q; }
+    public void showTotalPrice() { System.out.println("Total: " + (price * quantity)); }
+
+    @Override
+    public Object clone() throws CloneNotSupportedException {
+        return super.clone();
+    }
+}
+
+class Laptop extends Device {
+    private String keyboardType;
+    public Laptop(String m, String r, String os, float p, String kb) {
+        super(m, r, os, p);
+        this.keyboardType = kb;
+    }
+}
+
+class Tablet extends Device {
+    public Tablet(String m, String r, String os, float p) { super(m, r, os, p); }
+}
+
+class Registry {
+    private HashMap<String, Device> registry = new HashMap<>();
+    public Registry() {
+        registry.put("Laptop", new Laptop("Dell", "8 GB", "Windows", 33500, "Traditional"));
+        registry.put("Tablet", new Tablet("Samsung", "4 GB", "Android", 10000));
+    }
+    public Device getClone(String key) {
+        try { return (Device) registry.get(key).clone(); }
+        catch (CloneNotSupportedException e) { return null; }
+    }
+}
+
+public class Client {
+    public static void main(String[] args) {
+        Registry r = new Registry();
+        Device laptop = r.getClone("Laptop");
+        laptop.setManufacturer("Lenovo");
+        laptop.showTotalPrice();
+
+        Device tablet = r.getClone("Tablet");
+        tablet.setQuantity(2);
+        tablet.showTotalPrice();
+    }
+}""",
+    },
+    {
+        "id": "SC-17",
+        "lab": 3,
+        "difficulty": "Core",
+        "title": "Document File Factory & VIP Notification Creator (Lab 3)",
+        "description": "Your app works with `File` objects (`open(String location)` and `delete()`), supporting `PDFFile` and `WordFile`. Client code must NOT contain scattered `new PDFFile()` / `new WordFile()` conditionals; instead ask a factory method/class to create the right `File` given its String type.",
+        "correct_pattern": "factory_method",
+        "why": "Centralizing/abstracting single-product instantiation (`File`) behind a creator/factory method so clients depend only on `File` = Factory Pattern (Simple Factory / Factory Method)!",
+        "wrong_reasons": {
+            "abstract_factory": "Only ONE product hierarchy (`File`) is created, not a family of multiple matching products.",
+            "builder": "Files are created in one shot, not assembled step-by-step via a Director.",
+        },
+        "checklist": [
+            "Abstract `File` with `open(String fileLocation)` and `delete()`",
+            "Concrete `PDFFile extends File` and `WordFile extends File`",
+            "`FileFactory` with `createFile(String type)` returning `File`",
+            "Client calls `factory.createFile(\"PDF\")` without `new PDFFile()`",
+        ],
+        "starter_code": """// Write abstract File, PDFFile, WordFile, FileFactory, and Main
+""",
+        "solution_code": """abstract class File {
+    public abstract void open(String fileLocation);
+    public abstract void delete();
+}
+
+class PDFFile extends File {
+    @Override public void open(String loc) { System.out.println("Opening PDF: " + loc); }
+    @Override public void delete() { System.out.println("Deleting PDF"); }
+}
+
+class WordFile extends File {
+    @Override public void open(String loc) { System.out.println("Opening Word: " + loc); }
+    @Override public void delete() { System.out.println("Deleting Word"); }
+}
+
+class FileFactory {
+    public File createFile(String type) {
+        if ("PDF".equalsIgnoreCase(type)) return new PDFFile();
+        if ("Word".equalsIgnoreCase(type)) return new WordFile();
+        throw new IllegalArgumentException("Unknown type: " + type);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        FileFactory factory = new FileFactory();
+        File f1 = factory.createFile("PDF");
+        File f2 = factory.createFile("Word");
+        f1.open("lab3.pdf");
+        f2.open("notes.docx");
+    }
+}""",
+    },
+    {
+        "id": "SC-18",
+        "lab": 3,
+        "difficulty": "Core",
+        "title": "Cross-Platform GUI Families: Windows vs macOS (Lab 3)",
+        "description": "A desktop UI framework renders `Button` and `Checkbox` controls for both Windows and macOS. Developers must NEVER accidentally mix a `WindowsButton` with a `MacCheckbox`, and switching OS themes must not require changing the `Application` class.",
+        "correct_pattern": "abstract_factory",
+        "why": "Creating entire FAMILIES of related/consistent products (`Button` + `Checkbox` for Windows vs Mac) through a single `GUIFactory` interface = Abstract Factory Pattern!",
+        "wrong_reasons": {
+            "factory_method": "Factory Method creates one single product type; here we coordinate a whole matching family (Button AND Checkbox).",
+            "bridge": "Bridge decouples two existing hierarchies (`Shape × Renderer`), whereas Abstract Factory ensures consistent object family creation.",
+        },
+        "checklist": [
+            "Abstract Products: `interface Button` and `interface Checkbox`",
+            "Concrete Products: `WindowsButton`/`WindowsCheckbox`, `MacButton`/`MacCheckbox`",
+            "Abstract Factory `interface GUIFactory` (`createButton()`, `createCheckbox()`)",
+            "Concrete Factories: `WindowsFactory`, `MacFactory`",
+            "Client `Application` accepts `GUIFactory` and renders both products",
+        ],
+        "starter_code": """// Write Button, Checkbox, concrete OS classes, GUIFactory, WindowsFactory, MacFactory, Application
+""",
+        "solution_code": """interface Button { void render(); }
+interface Checkbox { void render(); }
+
+class WindowsButton implements Button { public void render() { System.out.println("Windows Button"); } }
+class WindowsCheckbox implements Checkbox { public void render() { System.out.println("Windows Checkbox"); } }
+class MacButton implements Button { public void render() { System.out.println("Mac Button"); } }
+class MacCheckbox implements Checkbox { public void render() { System.out.println("Mac Checkbox"); } }
+
+interface GUIFactory {
+    Button createButton();
+    Checkbox createCheckbox();
+}
+
+class WindowsFactory implements GUIFactory {
+    public Button createButton() { return new WindowsButton(); }
+    public Checkbox createCheckbox() { return new WindowsCheckbox(); }
+}
+
+class MacFactory implements GUIFactory {
+    public Button createButton() { return new MacButton(); }
+    public Checkbox createCheckbox() { return new MacCheckbox(); }
+}
+
+class Application {
+    private final Button button;
+    private final Checkbox checkbox;
+    public Application(GUIFactory factory) {
+        this.button = factory.createButton();
+        this.checkbox = factory.createCheckbox();
+    }
+    public void render() { button.render(); checkbox.render(); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        GUIFactory factory = new WindowsFactory();
+        new Application(factory).render();
+    }
+}""",
+    },
+    {
+        "id": "SC-19",
+        "lab": 3,
+        "difficulty": "Core",
+        "title": "Pizza Restaurant Step-by-Step Assembly (Lab 3 Hands-On)",
+        "description": "A pizza restaurant builds `Pizza` objects with three sequential steps: `dough`, `sauce`, and `topping`. A `Waiter` directs the assembly process so the exact same construction sequence creates either a `HawaiianPizza` (cross, mild, meat+pineapple) or a `SpicyPizza` (pan baked, hot, pepperoni+salami).",
+        "correct_pattern": "builder",
+        "why": "Step-by-step construction of a complex product (`Pizza`) separated from its representations (`Hawaiian` vs `Spicy`) under a Director (`Waiter`) = Builder Pattern!",
+        "wrong_reasons": {
+            "factory_method": "Factory constructs in one shot; Builder assembles parts step-by-step via `buildDough()`, `buildSauce()`, `buildTopping()`.",
+            "decorator": "Decorator wraps an existing object dynamically; Builder constructs a new complex product incrementally.",
+        },
+        "checklist": [
+            "Product `Pizza` with setters for `dough`, `sauce`, `topping`",
+            "Abstract `PizzaBuilder` holding `protected Pizza pizza;`, `createNewPizzaProduct()`, `getPizza()`, and abstract `build*()` steps",
+            "Concrete builders: `HawaiianPizzaBuilder`, `SpicyPizzaBuilder`",
+            "Director `Waiter` with `setPizzaBuilder()` and `constructPizza()`",
+        ],
+        "starter_code": """// Write Pizza, PizzaBuilder, HawaiianPizzaBuilder, SpicyPizzaBuilder, Waiter, Main
+""",
+        "solution_code": """class Pizza {
+    private String dough = "", sauce = "", topping = "";
+    public void setDough(String d) { dough = d; }
+    public void setSauce(String s) { sauce = s; }
+    public void setTopping(String t) { topping = t; }
+    public String toString() { return dough + " | " + sauce + " | " + topping; }
+}
+
+abstract class PizzaBuilder {
+    protected Pizza pizza;
+    public Pizza getPizza() { return pizza; }
+    public void createNewPizzaProduct() { pizza = new Pizza(); }
+    public abstract void buildDough();
+    public abstract void buildSauce();
+    public abstract void buildTopping();
+}
+
+class HawaiianPizzaBuilder extends PizzaBuilder {
+    public void buildDough() { pizza.setDough("cross"); }
+    public void buildSauce() { pizza.setSauce("mild"); }
+    public void buildTopping() { pizza.setTopping("meat+pineapple"); }
+}
+
+class SpicyPizzaBuilder extends PizzaBuilder {
+    public void buildDough() { pizza.setDough("pan baked"); }
+    public void buildSauce() { pizza.setSauce("hot"); }
+    public void buildTopping() { pizza.setTopping("pepperoni+salami"); }
+}
+
+class Waiter {
+    private PizzaBuilder pb;
+    public void setPizzaBuilder(PizzaBuilder pb) { this.pb = pb; }
+    public Pizza getPizza() { return pb.getPizza(); }
+    public void constructPizza() {
+        pb.createNewPizzaProduct();
+        pb.buildDough();
+        pb.buildSauce();
+        pb.buildTopping();
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Waiter w = new Waiter();
+        w.setPizzaBuilder(new HawaiianPizzaBuilder());
+        w.constructPizza();
+        System.out.println(w.getPizza());
+    }
+}""",
+    },
+    {
+        "id": "SC-20",
+        "lab": 3,
+        "difficulty": "Core",
+        "title": "Internet Access Filter Proxy (Lab 3 Hands-On)",
+        "description": "You have a `RealInternet` class implementing `Internet { void connectTo(String host) throws Exception; }`. You must restrict access to banned websites (`abc.com`, `def.com`, etc.) so `connectTo` throws `Exception(\"Access Denied\")` before ever calling `RealInternet`, transparently to the `Client`.",
+        "correct_pattern": "proxy",
+        "why": "Providing a stand-in placeholder (`ProxyInternet`) with the SAME `Internet` interface that controls access and manages `RealInternet` before delegating = Proxy Pattern!",
+        "wrong_reasons": {
+            "decorator": "Decorator is stacked by the client to add features; Proxy manages `RealInternet` internally to guard access.",
+            "adapter": "Both `ProxyInternet` and `RealInternet` already share the exact same `Internet` interface.",
+        },
+        "checklist": [
+            "Interface `Internet { void connectTo(String serverhost) throws Exception; }`",
+            "`RealInternet implements Internet`",
+            "`ProxyInternet implements Internet` holding `private Internet internet = new RealInternet();` and `bannedSites` list",
+            "Throws `Exception(\"Access Denied\")` if banned, otherwise delegates to `internet.connectTo(...)`",
+        ],
+        "starter_code": """// Write Internet interface, RealInternet, ProxyInternet, and Client main()
+""",
+        "solution_code": """import java.util.*;
+
+interface Internet {
+    void connectTo(String serverhost) throws Exception;
+}
+
+class RealInternet implements Internet {
+    @Override
+    public void connectTo(String serverhost) {
+        System.out.println("Connecting to " + serverhost);
+    }
+}
+
+class ProxyInternet implements Internet {
+    private Internet internet = new RealInternet();
+    private static final List<String> bannedSites = Arrays.asList("abc.com", "def.com", "ijk.com");
+
+    @Override
+    public void connectTo(String serverhost) throws Exception {
+        if (bannedSites.contains(serverhost.toLowerCase())) {
+            throw new Exception("Access Denied: " + serverhost);
+        }
+        internet.connectTo(serverhost);
+    }
+}
+
+public class Client {
+    public static void main(String[] args) {
+        Internet net = new ProxyInternet();
+        try {
+            net.connectTo("youtube.com");
+            net.connectTo("abc.com");
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+}""",
+    },
+    {
+        "id": "SC-21",
+        "lab": 6,
+        "difficulty": "Core",
+        "title": "Purchase Approval Hierarchy Chain (Lab 6 Hands-On)",
+        "description": "A company approves `Purchase(item, amount)` requests by threshold: `TeamLead` approves <= $1,000, `Manager` <= $10,000, `Director` <= $100,000, and anything larger prints `'Nobody can approve'`. New approval levels like `CFO` must be addable without modifying existing approvers or the client.",
+        "correct_pattern": "chain_of_responsibility",
+        "why": "Passing a request along a runtime-assembled chain of handlers (`successor`) where each decides whether to handle or forward = Chain of Responsibility!",
+        "wrong_reasons": {
+            "strategy": "Strategy picks one algorithm for the whole task; here requests propagate sequentially from handler to successor until one matches.",
+            "state": "Handlers don't mutate an object's internal lifecycle state; they pass an external request along a linked chain.",
+        },
+        "checklist": [
+            "Request class `Purchase` (`item`, `amount`)",
+            "Abstract `Approver` with `private Approver successor;`, `setSuccessor(...)`, and template `approve(Purchase)`",
+            "Concrete handlers `TeamLead`, `Manager`, `Director` implementing `canApprove` & `doApprove`",
+            "Fallback printed when `successor == null`",
+        ],
+        "starter_code": """// Write Purchase, abstract Approver, TeamLead, Manager, Director, Main
+""",
+        "solution_code": """class Purchase {
+    private final String item;
+    private final double amount;
+    Purchase(String item, double amount) { this.item = item; this.amount = amount; }
+    double getAmount() { return amount; }
+    public String toString() { return item + " ($" + amount + ")"; }
+}
+
+abstract class Approver {
+    private Approver successor;
+    Approver setSuccessor(Approver next) { this.successor = next; return next; }
+
+    public final void approve(Purchase r) {
+        if (canApprove(r)) doApprove(r);
+        else if (successor != null) successor.approve(r);
+        else System.out.println("Nobody can approve " + r);
+    }
+
+    abstract boolean canApprove(Purchase r);
+    abstract void doApprove(Purchase r);
+}
+
+class TeamLead extends Approver {
+    boolean canApprove(Purchase r) { return r.getAmount() <= 1_000; }
+    void doApprove(Purchase r) { System.out.println("TeamLead approved " + r); }
+}
+
+class Manager extends Approver {
+    boolean canApprove(Purchase r) { return r.getAmount() <= 10_000; }
+    void doApprove(Purchase r) { System.out.println("Manager approved " + r); }
+}
+
+class Director extends Approver {
+    boolean canApprove(Purchase r) { return r.getAmount() <= 100_000; }
+    void doApprove(Purchase r) { System.out.println("Director approved " + r); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Approver head = new TeamLead();
+        head.setSuccessor(new Manager()).setSuccessor(new Director());
+        head.approve(new Purchase("Mouse", 250));
+        head.approve(new Purchase("Laptop", 4500));
+        head.approve(new Purchase("Datacenter", 2_000_000));
+    }
+}""",
+    },
+    {
+        "id": "SC-22",
+        "lab": 6,
+        "difficulty": "Core",
+        "title": "Smart-Home Programmable Remote with Undo (Lab 6 Hands-On)",
+        "description": "Build a 3-slot `RemoteControl` that triggers operations on a `Light` (on/off) and a ceiling `Fan` (set speed, e.g., 3) without `RemoteControl` knowing anything about `Light` or `Fan`. Pressing `undo()` must reverse the last command (including restoring the Fan's previous speed!).",
+        "correct_pattern": "command",
+        "why": "Encapsulating each action as a `Command` object (`execute()` + `undo()`) that decouples `RemoteControl` (Invoker) from `Light`/`Fan` (Receivers) = Command Pattern!",
+        "wrong_reasons": {
+            "memento": "Here we undo actions via polymorphic `Command.undo()` methods on Receivers, not private state snapshots of an Originator.",
+            "mediator": "RemoteControl doesn't coordinate peer-to-peer interactions between Light and Fan; it triggers parameterized Command slots.",
+        },
+        "checklist": [
+            "`interface Command { void execute(); void undo(); }`",
+            "Receivers `Light` and `Fan` (with `getSpeed()` / `setSpeed()`)",
+            "ConcreteCommands: `LightOn`, `LightOff`, `FanSpeed` (saving `previous` speed in `execute()`)",
+            "Invoker `RemoteControl` holding `Command[] slots` and `Command last`",
+        ],
+        "starter_code": """// Write Command, Light, Fan, LightOn, FanSpeed, RemoteControl, Main
+""",
+        "solution_code": """interface Command {
+    void execute();
+    void undo();
+}
+
+class Light {
+    void on()  { System.out.println("Light ON"); }
+    void off() { System.out.println("Light OFF"); }
+}
+
+class Fan {
+    private int speed = 0;
+    int getSpeed() { return speed; }
+    void setSpeed(int s) { speed = s; System.out.println("Fan speed " + s); }
+}
+
+class LightOn implements Command {
+    private final Light light;
+    LightOn(Light l) { this.light = l; }
+    public void execute() { light.on(); }
+    public void undo()    { light.off(); }
+}
+
+class FanSpeed implements Command {
+    private final Fan fan;
+    private final int speed;
+    private int previous;
+    FanSpeed(Fan f, int s) { this.fan = f; this.speed = s; }
+    public void execute() { previous = fan.getSpeed(); fan.setSpeed(speed); }
+    public void undo()    { fan.setSpeed(previous); }
+}
+
+class RemoteControl {
+    private final Command[] slots = new Command[3];
+    private Command last;
+    void setCommand(int slot, Command c) { slots[slot] = c; }
+    void press(int slot) { slots[slot].execute(); last = slots[slot]; }
+    void undo() { if (last != null) { last.undo(); last = null; } }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        RemoteControl rc = new RemoteControl();
+        rc.setCommand(0, new LightOn(new Light()));
+        rc.setCommand(1, new FanSpeed(new Fan(), 3));
+        rc.press(0);
+        rc.press(1);
+        rc.undo();
+    }
+}""",
+    },
+    {
+        "id": "SC-23",
+        "lab": 6,
+        "difficulty": "Medium",
+        "title": "Login / Register Form Dialog Coordinator (Lab 6 Hands-On)",
+        "description": "A form contains a `CheckBox` (`newUser`), `TextBox` fields (`user`, `pass`, `confirm`), and a `Button`. No widget may hold references to any other widget. When `newUser` is checked, `confirm` becomes visible and the button reads `'Register'`; the button is enabled only when inputs are valid.",
+        "correct_pattern": "mediator",
+        "why": "Replacing tangled many-to-many widget references with a central `DialogMediator` (`LoginDialog`) so colleagues only notify the mediator = Mediator Pattern!",
+        "wrong_reasons": {
+            "observer": "Observer broadcasts 1-to-many updates from one Subject; here multiple peer Colleagues interact bidirectionally through a central coordinator.",
+            "facade": "Facade provides a simplified one-way entry point to a subsystem; here colleagues push `changed()` events into the Mediator.",
+        },
+        "checklist": [
+            "Interface `DialogMediator { void widgetChanged(Widget w); }`",
+            "Abstract `Widget` holding `protected final DialogMediator dialog;` + `changed()`",
+            "Concrete widgets `CheckBox`, `TextBox`, `Button` with zero peer references",
+            "ConcreteMediator `LoginDialog` implementing `widgetChanged` rules",
+        ],
+        "starter_code": """// Write DialogMediator, Widget, CheckBox, TextBox, Button, LoginDialog, Main
+""",
+        "solution_code": """interface DialogMediator {
+    void widgetChanged(Widget w);
+}
+
+abstract class Widget {
+    protected final DialogMediator dialog;
+    Widget(DialogMediator d) { this.dialog = d; }
+    protected void changed() { dialog.widgetChanged(this); }
+}
+
+class CheckBox extends Widget {
+    boolean checked;
+    CheckBox(DialogMediator d) { super(d); }
+    void setChecked(boolean c) { checked = c; changed(); }
+}
+
+class TextBox extends Widget {
+    String text = "";
+    boolean visible = true;
+    TextBox(DialogMediator d) { super(d); }
+    void setText(String t) { text = t; changed(); }
+}
+
+class Button extends Widget {
+    String label = "Login";
+    boolean enabled = false;
+    Button(DialogMediator d) { super(d); }
+    void click() { System.out.println(enabled ? "-> " + label + " pressed" : "-> (disabled)"); }
+}
+
+class LoginDialog implements DialogMediator {
+    final CheckBox newUser = new CheckBox(this);
+    final TextBox user = new TextBox(this);
+    final TextBox pass = new TextBox(this);
+    final TextBox confirm = new TextBox(this);
+    final Button button = new Button(this);
+
+    LoginDialog() { confirm.visible = false; }
+
+    public void widgetChanged(Widget w) {
+        boolean reg = newUser.checked;
+        confirm.visible = reg;
+        button.label = reg ? "Register" : "Login";
+        boolean ok = !user.text.isEmpty() && !pass.text.isEmpty();
+        if (reg) ok &= pass.text.equals(confirm.text);
+        button.enabled = ok;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        LoginDialog d = new LoginDialog();
+        d.user.setText("alice");
+        d.pass.setText("s3cret");
+        d.button.click();
+    }
+}""",
+    },
+    {
+        "id": "SC-24",
+        "lab": 7,
+        "difficulty": "Core",
+        "title": "Text Editor Encapsulated Snapshots (Lab 7 Hands-On)",
+        "description": "A text `Editor` maintains private `text` and `cursor` fields. A `History` class must store previous versions in a LIFO stack so the editor can undo back to earlier checkpoints, WITHOUT exposing `text` or `cursor` to `History` or any outside class.",
+        "correct_pattern": "memento",
+        "why": "Saving and restoring internal object state snapshots via an opaque `Memento` token stored by a Caretaker (`History`) without breaking encapsulation = Memento Pattern!",
+        "wrong_reasons": {
+            "command": "Command stores operations (`InsertCmd`, `DeleteCmd`); here the requirement explicitly asks to store opaque private state snapshots without exposing fields to `History`.",
+            "prototype": "Prototype clones whole public-usable objects via `Registry`; Memento hides snapshot internals from the Caretaker.",
+        },
+        "checklist": [
+            "`Editor` (Originator) with `private text`, `private cursor`, `save()`, and `restore(Memento)`",
+            "Nested `static class Memento` inside `Editor` with `private final` fields & `private` constructor",
+            "`History` (Caretaker) with `Deque<Editor.Memento>` `push()` and `pop()`",
+        ],
+        "starter_code": """// Write Editor (with nested static Memento), History, and Main
+""",
+        "solution_code": """import java.util.*;
+
+class Editor {
+    private String text = "";
+    private int cursor = 0;
+
+    void type(String s) {
+        text = text.substring(0, cursor) + s + text.substring(cursor);
+        cursor += s.length();
+    }
+
+    Memento save() { return new Memento(text, cursor); }
+    void restore(Memento m) { text = m.text; cursor = m.cursor; }
+    public String toString() { return "\\"" + text + "\\" cursor=" + cursor; }
+
+    static class Memento {
+        private final String text;
+        private final int cursor;
+        private Memento(String t, int c) { text = t; cursor = c; }
+    }
+}
+
+class History {
+    private final Deque<Editor.Memento> stack = new ArrayDeque<>();
+    void push(Editor.Memento m) { stack.push(m); }
+    Editor.Memento pop() { return stack.pop(); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Editor ed = new Editor();
+        History h = new History();
+        h.push(ed.save());
+        ed.type("Hello");
+        h.push(ed.save());
+        ed.type(" World");
+        ed.restore(h.pop());
+        System.out.println(ed);
+    }
+}""",
+    },
+    {
+        "id": "SC-25",
+        "lab": 7,
+        "difficulty": "Core",
+        "title": "Weather Station & Live Displays (Lab 7 Hands-On)",
+        "description": "A `WeatherStation` measures temperature. Multiple displays (`CurrentDisplay`, `StatsDisplay` tracking min/max/avg) must automatically update whenever a new temperature arrives. Displays can subscribe (`attach`) or unsubscribe (`detach`) at runtime, and the station must NOT know concrete display classes.",
+        "correct_pattern": "observer",
+        "why": "One-to-many broadcast dependency where a `Subject` notifies attached `Observer`s automatically whenever its state changes = Observer Pattern!",
+        "wrong_reasons": {
+            "mediator": "Displays don't coordinate with each other; they independently subscribe to one Subject (`WeatherStation`).",
+            "chain_of_responsibility": "All attached observers get notified, not stopped at the first handler.",
+        },
+        "checklist": [
+            "`interface Observer { void update(); }`",
+            "`abstract class Subject` with `attach`, `detach`, `notifyObservers`",
+            "`WeatherStation extends Subject` updating `temperature` BEFORE calling `notifyObservers()`",
+            "`CurrentDisplay` and `StatsDisplay` pulling `station.getTemperature()`",
+        ],
+        "starter_code": """// Write Observer, Subject, WeatherStation, CurrentDisplay, StatsDisplay, Main
+""",
+        "solution_code": """import java.util.*;
+
+interface Observer { void update(); }
+
+abstract class Subject {
+    private final List<Observer> observers = new ArrayList<>();
+    void attach(Observer o) { observers.add(o); }
+    void detach(Observer o) { observers.remove(o); }
+    protected void notifyObservers() {
+        for (Observer o : observers) o.update();
+    }
+}
+
+class WeatherStation extends Subject {
+    private double temperature;
+    double getTemperature() { return temperature; }
+    void setTemperature(double t) {
+        this.temperature = t;
+        notifyObservers();
+    }
+}
+
+class CurrentDisplay implements Observer {
+    private final WeatherStation station;
+    CurrentDisplay(WeatherStation s) { this.station = s; station.attach(this); }
+    public void update() { System.out.println("Current: " + station.getTemperature() + " C"); }
+}
+
+class StatsDisplay implements Observer {
+    private final WeatherStation station;
+    private double min = Double.MAX_VALUE, max = -Double.MAX_VALUE, sum = 0;
+    private int count = 0;
+    StatsDisplay(WeatherStation s) { this.station = s; station.attach(this); }
+    public void update() {
+        double t = station.getTemperature();
+        min = Math.min(min, t); max = Math.max(max, t); sum += t; count++;
+        System.out.printf("Stats: min=%.1f max=%.1f avg=%.1f%n", min, max, sum / count);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        WeatherStation ws = new WeatherStation();
+        CurrentDisplay cd = new CurrentDisplay(ws);
+        new StatsDisplay(ws);
+        ws.setTemperature(21.5);
+        ws.detach(cd);
+        ws.setTemperature(18.0);
+    }
+}""",
+    },
+    {
+        "id": "SC-26",
+        "lab": 7,
+        "difficulty": "Core",
+        "title": "Vending Machine Lifecycle Modes (Lab 7 Hands-On)",
+        "description": "A `VendingMachine` reacts differently to `insertCoin()` and `pressButton()` depending on whether it is in `NoCoin`, `HasCoin`, or `SoldOut` mode. Eliminate the repeated `if/else` state checks in every method and let each state trigger transitions automatically when items sell out.",
+        "correct_pattern": "state",
+        "why": "Encapsulating each internal mode (`NoCoin`, `HasCoin`, `SoldOut`) in its own `State` class and letting states transition the Context via `vm.setState(...)` = State Pattern!",
+        "wrong_reasons": {
+            "strategy": "Strategy swaps an independent algorithm chosen by the client; here the VendingMachine transitions internally across lifecycle states (`NoCoin -> HasCoin -> SoldOut`).",
+            "chain_of_responsibility": "Only the single active `state` executes — requests are not passed along a chain.",
+        },
+        "checklist": [
+            "`interface State { void insertCoin(); void pressButton(); }`",
+            "`VendingMachine` holding `noCoin`, `hasCoin`, `soldOut`, `state`, `setState(State)`, delegating `insertCoin()` & `pressButton()`",
+            "`NoCoin`, `HasCoin`, `SoldOut` calling `vm.setState(...)` on transitions",
+        ],
+        "starter_code": """// Write State, VendingMachine, NoCoin, HasCoin, SoldOut, Main
+""",
+        "solution_code": """interface State {
+    void insertCoin();
+    void pressButton();
+}
+
+class VendingMachine {
+    final State noCoin = new NoCoin(this);
+    final State hasCoin = new HasCoin(this);
+    final State soldOut = new SoldOut(this);
+    private State state;
+    private int stock;
+
+    VendingMachine(int stock) {
+        this.stock = stock;
+        this.state = stock > 0 ? noCoin : soldOut;
+    }
+
+    void insertCoin()  { state.insertCoin(); }
+    void pressButton() { state.pressButton(); }
+    void setState(State s) { state = s; }
+    int getStock()         { return stock; }
+    void release() { System.out.println("*clunk* dispensed"); stock--; }
+}
+
+class NoCoin implements State {
+    private final VendingMachine vm;
+    NoCoin(VendingMachine vm) { this.vm = vm; }
+    public void insertCoin()  { System.out.println("Coin accepted"); vm.setState(vm.hasCoin); }
+    public void pressButton() { System.out.println("Insert a coin first"); }
+}
+
+class HasCoin implements State {
+    private final VendingMachine vm;
+    HasCoin(VendingMachine vm) { this.vm = vm; }
+    public void insertCoin()  { System.out.println("Coin already inserted"); }
+    public void pressButton() {
+        vm.release();
+        vm.setState(vm.getStock() > 0 ? vm.noCoin : vm.soldOut);
+    }
+}
+
+class SoldOut implements State {
+    private final VendingMachine vm;
+    SoldOut(VendingMachine vm) { this.vm = vm; }
+    public void insertCoin()  { System.out.println("Sold out: coin returned"); }
+    public void pressButton() { System.out.println("Sold out"); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        VendingMachine vm = new VendingMachine(1);
+        vm.pressButton();
+        vm.insertCoin();
+        vm.pressButton();
+        vm.insertCoin();
+    }
+}""",
+    },
 ]
 
 CODE_BLANKS = [
@@ -929,6 +1853,182 @@ CODE_BLANKS = [
         "answers": ["implements"],
         "hint": "PaymentStrategy is an interface.",
         "explanation": "Every Concrete Strategy `implements` the Strategy interface so they are interchangeable inside the Context.",
+    },
+    {
+        "id": "CB-13",
+        "pattern": "OOP Pillars",
+        "lab": 1,
+        "title": "Calling Superclass Method in VIPUser",
+        "snippet": "class VIPUser extends User {\n    @Override\n    public void rechargeBalance(double amount) {\n        ________.rechargeBalance(amount * 1.5);\n    }\n}",
+        "prompt": "Fill the keyword that calls the parent User's rechargeBalance() method (Lab 1 Slide 47):",
+        "answers": ["super"],
+        "hint": "Refers to the superclass.",
+        "explanation": "`super.rechargeBalance(...)` invokes the base `User` implementation instead of infinitely recursing on `VIPUser`.",
+    },
+    {
+        "id": "CB-14",
+        "pattern": "Abstract vs Interface",
+        "lab": 1,
+        "title": "Downcasting Upcast Reference",
+        "snippet": "Parent upcasting = new Child();\nChild downCasting = (________) upcasting;\ndownCasting.display_child();",
+        "prompt": "Fill the type inside the cast parentheses to access Child-specific methods (Lab 1 Slide 32):",
+        "answers": ["Child"],
+        "hint": "Cast down to the subclass name.",
+        "explanation": "Downcasting `(Child) upcasting` restores access to subclass methods like `display_child()`.",
+    },
+    {
+        "id": "CB-15",
+        "pattern": "SOLID",
+        "lab": 2,
+        "title": "LSP-Compliant Document Hierarchy",
+        "snippet": "class ReadOnlyDocument { public void open() {} }\nclass WritableDocument ________ ReadOnlyDocument {\n    public void save() {}\n}",
+        "prompt": "Fill the keyword so WritableDocument specializes ReadOnlyDocument without breaking LSP (Lab 2 Slide 20):",
+        "answers": ["extends"],
+        "hint": "Class-to-class inheritance.",
+        "explanation": "`WritableDocument extends ReadOnlyDocument` adds `save()` only where saving is valid.",
+    },
+    {
+        "id": "CB-16",
+        "pattern": "Singleton",
+        "lab": 2,
+        "title": "Blocking External Singleton Instantiation",
+        "snippet": "public class Accountant {\n    private static Accountant instance;\n    ________ Accountant() {}\n    public static Accountant getInstance() { ... }\n}",
+        "prompt": "Which access modifier must go on the Singleton constructor so external `new` fails to compile?",
+        "answers": ["private"],
+        "hint": "Prevents access from outside the class.",
+        "explanation": "A `private` constructor guarantees no code outside `Accountant` can instantiate a second copy.",
+    },
+    {
+        "id": "CB-17",
+        "pattern": "Prototype",
+        "lab": 2,
+        "title": "Java Cloning Contract",
+        "snippet": "public abstract class Device ________ Cloneable {\n    @Override\n    public Object clone() throws CloneNotSupportedException {\n        return super.clone();\n    }\n}",
+        "prompt": "Fill the keyword connecting `Device` to Java's `Cloneable` interface (Lab 2 Slide 79):",
+        "answers": ["implements"],
+        "hint": "Cloneable is an interface.",
+        "explanation": "A class MUST `implements Cloneable`, otherwise `super.clone()` throws `CloneNotSupportedException`.",
+    },
+    {
+        "id": "CB-18",
+        "pattern": "Factory Method",
+        "lab": 3,
+        "title": "VIPUser Overriding Factory Method",
+        "snippet": "class VIPUser extends User {\n    @Override\n    public ________ createNotification(String type, String msg) {\n        if (type.equals(\"Email\")) return new VIPEmailNotification(msg);\n        return new VIPSMSNotification(msg);\n    }\n}",
+        "prompt": "What abstract base return type must `createNotification` declare so `User` works polymorphically (Lab 3 Slide 17)?",
+        "answers": ["Notification"],
+        "hint": "Parent class of EmailNotification and VIPEmailNotification.",
+        "explanation": "Factory Method returns the abstract Product type (`Notification`) so client code stays decoupled from concrete classes.",
+    },
+    {
+        "id": "CB-19",
+        "pattern": "Abstract Factory",
+        "lab": 3,
+        "title": "Client Accepting Abstract Factory",
+        "snippet": "class Application {\n    private final Button button;\n    private final Checkbox checkbox;\n    public Application(________ factory) {\n        button = factory.createButton();\n        checkbox = factory.createCheckbox();\n    }\n}",
+        "prompt": "What Abstract Factory interface does `Application` depend on (Lab 3 Slide 34)?",
+        "answers": ["GUIFactory"],
+        "hint": "Common interface implemented by WindowsFactory and MacFactory.",
+        "explanation": "`Application` accepts `GUIFactory`, keeping it independent of Windows vs macOS concrete factories.",
+    },
+    {
+        "id": "CB-20",
+        "pattern": "Builder",
+        "lab": 3,
+        "title": "Waiter Director Construction Order",
+        "snippet": "public void constructPizza() {\n    pizzaBuilder.________();\n    pizzaBuilder.buildDough();\n    pizzaBuilder.buildSauce();\n    pizzaBuilder.buildTopping();\n}",
+        "prompt": "Which method on `PizzaBuilder` initializes a fresh `Pizza` before building its parts (Lab 3 Slide 59)?",
+        "answers": ["createNewPizzaProduct"],
+        "hint": "Exact method name in `PizzaBuilder`.",
+        "explanation": "`pizzaBuilder.createNewPizzaProduct()` creates `pizza = new Pizza()` before calling `buildDough()`, `buildSauce()`, and `buildTopping()`.",
+    },
+    {
+        "id": "CB-21",
+        "pattern": "Proxy",
+        "lab": 3,
+        "title": "Proxy Implementing Real Service Interface",
+        "snippet": "public class ProxyInternet implements ________ {\n    private Internet internet = new RealInternet();\n    public void connectTo(String host) throws Exception { ... }\n}",
+        "prompt": "Which interface must `ProxyInternet` implement to substitute transparently for `RealInternet` (Lab 3 Slide 71)?",
+        "answers": ["Internet"],
+        "hint": "Same interface implemented by RealInternet.",
+        "explanation": "Proxy MUST implement the same interface (`Internet`) as the real service object.",
+    },
+    {
+        "id": "CB-22",
+        "pattern": "Chain of Responsibility",
+        "lab": 6,
+        "title": "Forwarding Request to Successor",
+        "snippet": "if (canApprove(r)) {\n    doApprove(r);\n} else if (________ != null) {\n    successor.approve(r);\n}",
+        "prompt": "What field name on `Approver` points to the next handler in the chain (Lab 6 Slide 22)?",
+        "answers": ["successor"],
+        "hint": "The next Approver in the chain.",
+        "explanation": "Each handler stores a single `successor` reference and forwards unhandled requests to `successor.approve(r)`.",
+    },
+    {
+        "id": "CB-23",
+        "pattern": "Command",
+        "lab": 6,
+        "title": "Saving Previous State in DeleteCmd",
+        "snippet": "public void execute() {\n    ________ = doc.delete(pos, len);\n}\npublic void undo() {\n    doc.insert(pos, deleted);\n}",
+        "prompt": "What field stores the removed substring during `execute()` so `undo()` can restore it (Lab 6 Slide 45)?",
+        "answers": ["deleted"],
+        "hint": "Matches the argument passed to `doc.insert(pos, ...)`.",
+        "explanation": "`DeleteCmd` remembers `deleted` inside `execute()` so `undo()` can insert the exact text back.",
+    },
+    {
+        "id": "CB-24",
+        "pattern": "Command",
+        "lab": 6,
+        "title": "Clearing Redo History on New Action",
+        "snippet": "void run(Command c) {\n    c.execute();\n    undoStack.push(c);\n    redoStack.________();\n}",
+        "prompt": "Which `Deque` method wipes the redo stack when a fresh command executes (Lab 6 Slide 46)?",
+        "answers": ["clear"],
+        "hint": "Removes all elements from `redoStack`.",
+        "explanation": "Executing a brand-new command invalidates any previous redo branch, so `redoStack.clear()` is called.",
+    },
+    {
+        "id": "CB-25",
+        "pattern": "Mediator",
+        "lab": 6,
+        "title": "Colleague Notifying the Mediator",
+        "snippet": "abstract class Widget {\n    protected final DialogMediator dialog;\n    protected void changed() {\n        dialog.widgetChanged(________);\n    }\n}",
+        "prompt": "What Java keyword passes the current widget reference to `dialog.widgetChanged(...)` (Lab 6 Slide 63)?",
+        "answers": ["this"],
+        "hint": "Reference to the current Widget instance.",
+        "explanation": "Each colleague passes `this` to `dialog.widgetChanged(this)` so the mediator knows which widget changed.",
+    },
+    {
+        "id": "CB-26",
+        "pattern": "Memento",
+        "lab": 7,
+        "title": "Encapsulating Memento Inside Editor",
+        "snippet": "class Editor {\n    static class Memento {\n        ________ final String text;\n        private Memento(String t) { text = t; }\n    }\n}",
+        "prompt": "Which access modifier keeps Memento fields accessible to `Editor` yet hidden from `History` (Lab 7 Slide 23)?",
+        "answers": ["private"],
+        "hint": "Enclosing class `Editor` can still access `private` members of its nested class!",
+        "explanation": "In Java, an outer class (`Editor`) can read `private` fields of its nested `static class Memento`, while outside classes (`History`) cannot.",
+    },
+    {
+        "id": "CB-27",
+        "pattern": "Observer",
+        "lab": 7,
+        "title": "Updating State Before Notifying Observers",
+        "snippet": "void setTemperature(double t) {\n    this.temperature = t;\n    ________();\n}",
+        "prompt": "Which protected `Subject` method broadcasts updates to all attached observers (Lab 7 Slide 45)?",
+        "answers": ["notifyObservers"],
+        "hint": "Defined in `abstract class Subject`.",
+        "explanation": "`WeatherStation` sets `this.temperature = t;` first, then calls `notifyObservers()` so pull-model observers read the new value.",
+    },
+    {
+        "id": "CB-28",
+        "pattern": "State",
+        "lab": 7,
+        "title": "Transitioning Between VendingMachine States",
+        "snippet": "public void insertCoin() {\n    System.out.println(\"Coin accepted\");\n    vm.________(vm.hasCoin);\n}",
+        "prompt": "Which method on `VendingMachine` switches its current state object (Lab 7 Slide 63)?",
+        "answers": ["setState"],
+        "hint": "Replaces the `state` field inside `VendingMachine`.",
+        "explanation": "Concrete states trigger explicit transitions by calling `vm.setState(vm.hasCoin)`.",
     },
 ]
 
@@ -1130,18 +2230,389 @@ RAPID_MCQS = [
         "ans": 0,
         "explanation": "Converting an incompatible XML provider interface into the expected JSON interface without modifying the provider = Adapter Pattern.",
     },
+    {
+        "id": "Q19",
+        "lab": 1,
+        "pattern": "OOP Pillars",
+        "q": "In Java, is Method Overloading possible by changing ONLY the return type of a method (Lab 1 Slide 26)?",
+        "options": [
+            "Yes, return type alone distinguishes overloaded methods",
+            "No, parameter list (number or data types of arguments) must differ",
+            "Only inside abstract classes",
+            "Only when using @Override",
+        ],
+        "ans": 1,
+        "explanation": "Lab 1 Slide 26: Method Overloading in Java is NOT possible by changing the return type alone; parameters must differ.",
+    },
+    {
+        "id": "Q20",
+        "lab": 1,
+        "pattern": "Abstract vs Interface",
+        "q": "Which statement accurately compares an `abstract class` and an `interface` in Java (Lab 1 Slide 42)?",
+        "options": [
+            "A class can inherit multiple abstract classes, but only one interface",
+            "An interface can contain instance data fields and private methods",
+            "A class can `implements` multiple interfaces, whereas it can `extends` only one abstract class",
+            "Abstract classes can be instantiated directly using `new`",
+        ],
+        "ans": 2,
+        "explanation": "Lab 1 Slide 42: Java supports implementing multiple interfaces, while extending at most one class (abstract or concrete). Interfaces hold constants, not instance data fields.",
+    },
+    {
+        "id": "Q21",
+        "lab": 2,
+        "pattern": "SOLID",
+        "q": "`ReadOnlyDocument extends Document` overrides `save()` to throw `UnsupportedOperationException`. Which SOLID principle does this violate (Lab 2 Slide 18)?",
+        "options": [
+            "Single Responsibility Principle (SRP)",
+            "Liskov Substitution Principle (LSP)",
+            "Dependency Inversion Principle (DIP)",
+            "Singleton Principle",
+        ],
+        "ans": 1,
+        "explanation": "Lab 2 Slides 15–20: Subtypes must be substitutable for base types without breaking client assumptions (`Project.saveAll()`).",
+    },
+    {
+        "id": "Q22",
+        "lab": 2,
+        "pattern": "SOLID",
+        "q": "Splitting a monolithic `Printer` interface (`print`, `scan`, `fax`) into `Printable`, `Scannable`, and `Faxable` applies which principle (Lab 2 Slide 25)?",
+        "options": [
+            "Interface Segregation Principle (ISP)",
+            "Open/Closed Principle (OCP)",
+            "Liskov Substitution Principle (LSP)",
+            "Single Responsibility Principle (SRP)",
+        ],
+        "ans": 0,
+        "explanation": "ISP states that clients (`SimplePrinter`) should not be forced to depend on methods they do not use (`scan`, `fax`).",
+    },
+    {
+        "id": "Q23",
+        "lab": 2,
+        "pattern": "SOLID",
+        "q": "In Lab 2's `OrderProcessor` refactoring, replacing `new EmailNotification()` inside `OrderProcessor` with a constructor-injected `NotificationService` interface satisfies:",
+        "options": [
+            "Interface Segregation Principle (ISP)",
+            "Liskov Substitution Principle (LSP)",
+            "Dependency Inversion Principle (DIP)",
+            "Prototype Pattern",
+        ],
+        "ans": 2,
+        "explanation": "DIP: High-level modules (`OrderProcessor`) and low-level details (`EmailNotification`) both depend on an abstraction (`NotificationService`).",
+    },
+    {
+        "id": "Q24",
+        "lab": 2,
+        "pattern": "Singleton",
+        "q": "What happens if a client tries to write `new SingleObject()` when the Singleton constructor is `private` (Lab 2 Slide 61)?",
+        "options": [
+            "It returns the existing instance automatically",
+            "Compile-time error: the constructor is not visible",
+            "Runtime NullPointerException",
+            "It creates a second clone",
+        ],
+        "ans": 1,
+        "explanation": "Lab 2 Slide 61: Making the constructor `private` triggers a compile-time error if external code tries `new SingleObject()`.",
+    },
+    {
+        "id": "Q25",
+        "lab": 2,
+        "pattern": "Prototype",
+        "q": "What happens in Java if you call `super.clone()` on a class that does NOT implement `Cloneable` (Lab 2 Slide 71)?",
+        "options": [
+            "It silently returns null",
+            "It throws `CloneNotSupportedException`",
+            "It performs a deep copy automatically",
+            "It converts the class to a Singleton",
+        ],
+        "ans": 1,
+        "explanation": "Lab 2 Slide 71: A class must implement `java.lang.Cloneable`; otherwise `Object.clone()` throws `CloneNotSupportedException`.",
+    },
+    {
+        "id": "Q26",
+        "lab": 3,
+        "pattern": "Factory Method",
+        "q": "What is another name for the Factory Method Pattern, and how does `VIPUser` use it in Lab 3 Slide 17?",
+        "options": [
+            "Virtual Constructor — `VIPUser` overrides `createNotification()` to return VIP notifications",
+            "Token Pattern — `VIPUser` clones a HashMap entry",
+            "Policy Pattern — `VIPUser` replaces `Collections.sort`",
+            "Wrapper Pattern — `VIPUser` wraps `SMSNotifier`",
+        ],
+        "ans": 0,
+        "explanation": "Lab 3 Slides 7 & 17: Factory Method (Virtual Constructor) lets subclasses (`VIPUser`) override the creation method to pick concrete products.",
+    },
+    {
+        "id": "Q27",
+        "lab": 3,
+        "pattern": "Abstract Factory",
+        "q": "What is the main DISADVANTAGE of the Abstract Factory Pattern (Lab 3 Slide 37)?",
+        "options": [
+            "Clients become tightly coupled to concrete classes",
+            "Adding a new product type (e.g., `TextField`) requires modifying `GUIFactory` and EVERY concrete factory",
+            "Products from the same factory are inconsistent",
+            "You cannot switch between Windows and Mac families",
+        ],
+        "ans": 1,
+        "explanation": "Lab 3 Slide 37: Adding a new product family is easy, but adding a new product type forces changes to the abstract factory interface and all concrete factories.",
+    },
+    {
+        "id": "Q28",
+        "lab": 3,
+        "pattern": "Builder",
+        "q": "In Lab 3 Slide 52, why is it better to place `getProduct()` / `BuildMealObject()` in the abstract `Builder` class rather than each Concrete Builder?",
+        "options": [
+            "Because interfaces cannot have concrete fields",
+            "To avoid duplicating the same method in every Concrete Builder (like `KidsMealBuilder` and `BigMacMealBuilder`)",
+            "Because the Director is not allowed to call Concrete Builders",
+            "To make the object a Singleton",
+        ],
+        "ans": 1,
+        "explanation": "Lab 3 Slide 52: Putting shared product retrieval in the abstract Builder prevents duplication and simplifies adding new builders.",
+    },
+    {
+        "id": "Q29",
+        "lab": 3,
+        "pattern": "Proxy",
+        "q": "In `ProxyInternet` (Lab 3 Slide 71), what does `connectTo(serverhost)` do when `serverhost` is in `bannedSites`?",
+        "options": [
+            "Creates a clone of `RealInternet`",
+            "Throws `Exception(\"Access Denied\")` without calling `RealInternet.connectTo()`",
+            "Forwards the request to a successor handler",
+            "Switches the state to `SoldOut`",
+        ],
+        "ans": 1,
+        "explanation": "Proxy controls access to `RealInternet`: if the host is banned, it rejects the request with `Access Denied` before delegating.",
+    },
+    {
+        "id": "Q30",
+        "lab": 6,
+        "pattern": "Chain of Responsibility",
+        "q": "In the Purchase Approval lab (Lab 6 Slide 24), what happens when a `Datacenter ($2,000,000)` request exceeds `Director`'s $100,000 limit?",
+        "options": [
+            "It loops back to `TeamLead`",
+            "It falls off the end of the chain (`successor == null`) and prints 'Nobody can approve' — illustrating that receipt isn't guaranteed",
+            "The client catches a `CloneNotSupportedException`",
+            "`Approver` automatically creates a `CFO` class",
+        ],
+        "ans": 1,
+        "explanation": "Lab 6 Slides 17 & 22: Chain of Responsibility does not guarantee receipt; when `successor == null`, the request ends unhandled.",
+    },
+    {
+        "id": "Q31",
+        "lab": 6,
+        "pattern": "Chain of Responsibility",
+        "q": "Why does `Approver.setSuccessor(Approver next)` return `next` in Lab 6 Slide 22?",
+        "options": [
+            "To enable fluent chaining: `a.setSuccessor(b).setSuccessor(c)`",
+            "Because Java forbids void setters",
+            "To store commands in an undo stack",
+            "To prevent null pointers in HashMap",
+        ],
+        "ans": 0,
+        "explanation": "Returning `next` allows building the entire chain cleanly in one chained statement.",
+    },
+    {
+        "id": "Q32",
+        "lab": 6,
+        "pattern": "Command",
+        "q": "In the Smart-Home Remote (Lab 6 Slide 39), why does `FanSpeed` store `private int previous;` inside `execute()`?",
+        "options": [
+            "So `RemoteControl` can inspect `Fan` internals",
+            "So `undo()` can restore the fan to whatever speed it had before `execute()` ran",
+            "To share speed across all fans via Flyweight",
+            "To clear the redo stack",
+        ],
+        "ans": 1,
+        "explanation": "Lab 6 Slide 41: `FanSpeed` saves the previous speed before changing it so `undo()` can restore it accurately.",
+    },
+    {
+        "id": "Q33",
+        "lab": 6,
+        "pattern": "Command",
+        "q": "In the Text Editor Undo/Redo lab (Lab 6 Slide 46), what happens to `redoStack` when the user runs a brand-new command (`ed.run(new InsertCmd(...))`)?",
+        "options": [
+            "It is pushed onto `undoStack` too",
+            "It is cleared (`redoStack.clear()`), so calling `redo()` afterward does nothing",
+            "It executes all commands inside `redoStack`",
+            "It converts commands into Mementos",
+        ],
+        "ans": 1,
+        "explanation": "Lab 6 Slides 46–48: Running a fresh action invalidates future redo history (`redoStack.clear()`).",
+    },
+    {
+        "id": "Q34",
+        "lab": 6,
+        "pattern": "Mediator",
+        "q": "How does the Mediator pattern transform object communication in a complex form like `LoginDialog` (Lab 6 Slide 51)?",
+        "options": [
+            "Turns one-to-many into many-to-many",
+            "Turns many-to-many peer connections into one-to-many via the Mediator, so colleagues never reference each other directly",
+            "Replaces all classes with a single Singleton",
+            "Passes requests along a linked list of widgets",
+        ],
+        "ans": 1,
+        "explanation": "Lab 6 Slides 51 & 58: Colleagues only know the Mediator (`dialog.widgetChanged(this)`), eliminating direct peer coupling.",
+    },
+    {
+        "id": "Q35",
+        "lab": 6,
+        "pattern": "Mediator",
+        "q": "What is the primary liability (drawback) of the Mediator Pattern (Lab 6 Slide 59)?",
+        "options": [
+            "Colleagues become tightly coupled to each other",
+            "It centralizes control, so the ConcreteMediator can grow into a complex, hard-to-maintain monolith",
+            "Requests are never guaranteed to be handled",
+            "It breaks encapsulation of Mementos",
+        ],
+        "ans": 1,
+        "explanation": "Lab 6 Slide 59: Trading interaction complexity for centralized logic can make the ConcreteMediator overly complex.",
+    },
+    {
+        "id": "Q36",
+        "lab": 7,
+        "pattern": "Memento",
+        "q": "In the Memento pattern, what is the difference between the 'wide interface' and the 'narrow interface' (Lab 7 Slides 9 & 13)?",
+        "options": [
+            "Originator sees the wide interface (can read/restore all Memento state); Caretaker sees only the narrow interface (opaque token, cannot read inside)",
+            "Caretaker sees the wide interface; Originator sees the narrow interface",
+            "Client sees both interfaces; Memento sees neither",
+            "Wide interface uses HashMap; narrow interface uses ArrayList",
+        ],
+        "ans": 0,
+        "explanation": "Lab 7 Slides 9 & 13: Only `Originator` (`Editor`) can access the private snapshot fields; `Caretaker` (`History`) only stores and returns opaque tokens.",
+    },
+    {
+        "id": "Q37",
+        "lab": 7,
+        "pattern": "Memento",
+        "q": "Why does `Editor` define `Memento` as a `static class` nested inside `Editor` with `private` fields and a `private` constructor (Lab 7 Slide 23)?",
+        "options": [
+            "So `History` can mutate `text` directly",
+            "In Java, an outer class (`Editor`) can access `private` members of its nested class while `History` cannot — preserving encapsulation",
+            "Because Java forbids non-nested classes in behavioral patterns",
+            "To make `Editor` a Singleton",
+        ],
+        "ans": 1,
+        "explanation": "Lab 7 Slides 18 & 26: A nested class with `private` members gives Java's equivalent of wide access to `Editor` and zero field access to `History`.",
+    },
+    {
+        "id": "Q38",
+        "lab": 7,
+        "pattern": "Observer",
+        "q": "In the Weather Station Pull Model (Lab 7 Slide 45), why MUST `setTemperature(double t)` assign `this.temperature = t;` BEFORE calling `notifyObservers()`?",
+        "options": [
+            "Because `notifyObservers()` resets `temperature` to 0",
+            "So when observers pull `station.getTemperature()` inside `update()`, they read the NEW temperature instead of stale data",
+            "To avoid `CloneNotSupportedException`",
+            "Because `attach()` only works after `setTemperature()`",
+        ],
+        "ans": 1,
+        "explanation": "Lab 7 Slide 45: State must be updated before calling `notifyObservers()` so pull-model observers stay consistent with the subject.",
+    },
+    {
+        "id": "Q39",
+        "lab": 7,
+        "pattern": "Observer",
+        "q": "In Lab 7 Slide 47, what happens after `ws.detach(cd); ws.setTemperature(18.0);`?",
+        "options": [
+            "Both `CurrentDisplay` and `StatsDisplay` print 18.0",
+            "Only `StatsDisplay` updates and prints; `CurrentDisplay` stays silent",
+            "A runtime exception is thrown",
+            "`WeatherStation` deletes `StatsDisplay` too",
+        ],
+        "ans": 1,
+        "explanation": "Lab 7 Slide 48: Detaching `cd` removes it from `Subject.observers`, so only remaining attached observers are notified.",
+    },
+    {
+        "id": "Q40",
+        "lab": 7,
+        "pattern": "State",
+        "q": "In `VendingMachine` (Lab 7 Slide 63), which class decides the transition from `HasCoin` to `NoCoin` vs `SoldOut`?",
+        "options": [
+            "The `Main` client via an `if/else` block",
+            "`HasCoin` itself, calling `vm.setState(vm.noCoin)` or `vm.setState(vm.soldOut)` depending on `vm.getStock()`",
+            "`VendingMachine.pressButton()` using a `switch` statement",
+            "`SoldOut` constructor",
+        ],
+        "ans": 1,
+        "explanation": "Lab 7 Slides 63 & 65: `VendingMachine` has NO `if/else` on state; ConcreteState subclasses trigger transitions via `vm.setState(...)`.",
+    },
+    {
+        "id": "Q41",
+        "lab": 7,
+        "pattern": "State",
+        "q": "What is the key conceptual difference between State (Lab 7) and Strategy (Lab 5)?",
+        "options": [
+            "State has no Context class; Strategy has a Context",
+            "In Strategy, the client selects one independent algorithm from outside; in State, behavior varies automatically as internal state transitions (`NoCoin -> HasCoin -> SoldOut`)",
+            "State is Structural; Strategy is Creational",
+            "Strategy uses `private` constructors; State uses `Cloneable`",
+        ],
+        "ans": 1,
+        "explanation": "State models internal lifecycle modes where states often know and transition to successor states; Strategy swaps independent interchangeable algorithms chosen by the client.",
+    },
+    {
+        "id": "Q42",
+        "lab": 6,
+        "pattern": "Command",
+        "q": "Comparing Lab 6's three patterns (Slide 68): Which pattern turns a request into an object to support undo/redo & queues, vs passing along handlers, vs centralizing peer communication?",
+        "options": [
+            "Command (undo/queues) | Chain of Responsibility (handlers) | Mediator (centralize peers)",
+            "Mediator (undo/queues) | Command (handlers) | Chain of Responsibility (centralize peers)",
+            "Memento (undo/queues) | Observer (handlers) | State (centralize peers)",
+            "Proxy (undo/queues) | Adapter (handlers) | Bridge (centralize peers)",
+        ],
+        "ans": 0,
+        "explanation": "Lab 6 Slide 68: Chain of Responsibility passes requests along handlers; Command wraps requests as objects for undo/queues; Mediator centralizes peer interaction.",
+    },
 ]
 
 DECISION_GUIDE = {
     "quick_matrix": [
+        {"pattern": "OOP 4 Pillars", "lab": "Lab 1", "cat": "Foundation", "trigger": "Hide private fields + validate, abstract contracts, `extends` reuse, Overloading vs Overriding & Casting", "java_signature": "class VIPUser extends User { @Override void recharge(double a) { super.recharge(a*1.5); } }"},
+        {"pattern": "Abstract vs Interface", "lab": "Lab 1", "cat": "Foundation", "trigger": "Share fields/concrete methods (1 parent) vs multiple-inheritance pure behavior contract", "java_signature": "abstract class Shape { ... }   vs   interface Printable { void print(); }"},
+        {"pattern": "SOLID Principles", "lab": "Lab 2", "cat": "Foundation", "trigger": "Refactor god class (SRP), type `if/else` (OCP), throwing subclass (LSP), fat interface (ISP), hardcoded `new` (DIP)", "java_signature": "OrderProcessor(DiscountStrategy d, NotificationService n) // SRP + OCP + DIP"},
+        {"pattern": "Singleton", "lab": "Lab 2", "cat": "Creational", "trigger": "Strictly ONE sole instance across the app; block external `new`; global `getInstance()`", "java_signature": "private Singleton() {}  +  public static Singleton getInstance()"},
+        {"pattern": "Prototype", "lab": "Lab 2", "cat": "Creational", "trigger": "Clone pre-configured objects from a `Registry` (`HashMap`) instead of costly creation from scratch", "java_signature": "implements Cloneable { public Object clone() throws CloneNotSupportedException }"},
+        {"pattern": "Factory Method", "lab": "Lab 3", "cat": "Creational", "trigger": "Hide `new` conditionals for ONE product type; let subclasses override creation ('Virtual Constructor')", "java_signature": "Notification createNotification(String type, String msg)"},
+        {"pattern": "Abstract Factory", "lab": "Lab 3", "cat": "Creational", "trigger": "Create entire FAMILIES of matching/consistent products (e.g., Windows vs Mac UI controls)", "java_signature": "interface GUIFactory { Button createButton(); Checkbox createCheckbox(); }"},
+        {"pattern": "Builder", "lab": "Lab 3", "cat": "Creational", "trigger": "Build complex object step-by-step via Director (`Waiter`); avoid telescoping/overloaded constructors", "java_signature": "director.setBuilder(b); director.construct(); Product p = b.getProduct();"},
+        {"pattern": "Proxy", "lab": "Lab 3", "cat": "Structural", "trigger": "Substitute/placeholder with SAME interface controlling access, caching, or blocking (`ProxyInternet`)", "java_signature": "class ProxyInternet implements Internet { private Internet real = new RealInternet(); }"},
         {"pattern": "Decorator", "lab": "Lab 4", "cat": "Structural", "trigger": "Add/stack optional features dynamically at runtime; avoid subclass combinations; Open-Closed Principle", "java_signature": "abstract class XDecorator implements X { protected X wrapped; }"},
-        {"pattern": "Facade", "lab": "Lab 4", "cat": "Structural", "trigger": "Hide complex multi-class subsystem behind ONE simple entry-point class (Keeper / Operator)", "java_signature": "class Facade { private SubA a; private SubB b; public void simpleAction() {...} }"},
+        {"pattern": "Facade", "lab": "Lab 4", "cat": "Structural", "trigger": "Hide complex multi-class subsystem behind ONE simple entry-point class (`Keeper` / `Operator`)", "java_signature": "class Facade { private SubA a; private SubB b; public void simpleAction() {...} }"},
         {"pattern": "Adapter", "lab": "Lab 4", "cat": "Structural", "trigger": "Two INCOMPATIBLE interfaces (legacy / 3rd-party / unit conversion) must work together", "java_signature": "class MyAdapter implements Target { private Adaptee old; }"},
         {"pattern": "Bridge", "lab": "Lab 5", "cat": "Structural", "trigger": "TWO independent hierarchies (Entity × Behavior) varying separately; avoid M × N classes", "java_signature": "abstract class Abstraction { protected Implementor impl; }"},
-        {"pattern": "Flyweight", "lab": "Lab 5", "cat": "Structural", "trigger": "Millions of objects hurting RAM; split shared Intrinsic state (HashMap cache) vs unique Extrinsic state", "java_signature": "static Map<String, Type> cache = new HashMap<>();"},
+        {"pattern": "Flyweight", "lab": "Lab 5", "cat": "Structural", "trigger": "Millions of objects hurting RAM; split shared Intrinsic state (`HashMap` cache) vs unique Extrinsic state", "java_signature": "static Map<String, Type> cache = new HashMap<>();"},
         {"pattern": "Strategy", "lab": "Lab 5", "cat": "Behavioral", "trigger": "Multiple interchangeable ALGORITHMS/POLICIES for one task; client picks/swaps at runtime", "java_signature": "context.execute(Strategy s)  OR  context.setStrategy(Strategy s)"},
+        {"pattern": "Chain of Responsibility", "lab": "Lab 6", "cat": "Behavioral", "trigger": "Pass request along a chain of handlers (`successor`); each handles or forwards (`Approver`)", "java_signature": "if (canHandle(r)) process(r); else if (successor != null) successor.handle(r);"},
+        {"pattern": "Command", "lab": "Lab 6", "cat": "Behavioral", "trigger": "Encapsulate request as first-class object (`execute` + `undo`) for undo/redo stacks, queues, macros", "java_signature": "interface Command { void execute(); void undo(); }"},
+        {"pattern": "Mediator", "lab": "Lab 6", "cat": "Behavioral", "trigger": "Centralize many-to-many peer interactions (`Dialog` widgets, chat room) into ONE coordinator", "java_signature": "protected void changed() { mediator.widgetChanged(this); }"},
+        {"pattern": "Memento", "lab": "Lab 7", "cat": "Behavioral", "trigger": "Save/restore private state snapshots without breaking encapsulation (`Originator` + `Caretaker`)", "java_signature": "static class Memento { private final String text; private Memento(...) {} }"},
+        {"pattern": "Observer", "lab": "Lab 7", "cat": "Behavioral", "trigger": "One-to-many broadcast: Subject updates state then calls `notifyObservers()` (`attach`/`detach`)", "java_signature": "void setState(x) { this.state = x; notifyObservers(); }"},
+        {"pattern": "State", "lab": "Lab 7", "cat": "Behavioral", "trigger": "Object alters behavior when internal state changes; states call `context.setState(...)` to transition", "java_signature": "void pressButton() { state.pressButton(); } // state calls vm.setState(next)"},
     ],
     "confusable_pairs": [
+        {
+            "pair": "State vs Strategy",
+            "diff": "Same UML shape, different intent: Strategy lets the CLIENT pick/swap one independent algorithm (`PaypalStrategy` vs `CreditCardStrategy`) — strategies don't know each other. State lets a Context (`VendingMachine`) change behavior across internal lifecycle modes (`NoCoin -> HasCoin -> SoldOut`) where states trigger `setState(...)` transitions.",
+        },
+        {
+            "pair": "Memento vs Command (Undo)",
+            "diff": "Command encapsulates an ACTION (`execute()` / `undo()` on a Receiver like `InsertCmd`/`DeleteCmd`). Memento encapsulates a STATE SNAPSHOT (`save()` / `restore()`) so a Caretaker (`History`) stores backups without ever reading private fields.",
+        },
+        {
+            "pair": "Mediator vs Observer",
+            "diff": "Observer does 1-to-many broadcast from one Subject to independent Observers (`WeatherStation -> Displays`). Mediator coordinates 2-way interactive rules among peer Colleagues (`CheckBox`, `TextBox`, `Button`) so colleagues never reference each other.",
+        },
+        {
+            "pair": "Factory Method vs Abstract Factory vs Builder",
+            "diff": "Factory Method creates ONE product type via an overridden method. Abstract Factory creates a FAMILY of matching products (`Button + Checkbox`). Builder assembles ONE complex object STEP-BY-STEP under a Director (`Waiter`).",
+        },
+        {
+            "pair": "Decorator vs Proxy (Lab 3 & Lab 4)",
+            "diff": "Both wrap an object with the same interface. Proxy manages the real service's lifecycle/access/caching itself (`ProxyInternet` creates `RealInternet`). Decorator wrapping/stacking is controlled by the client (`new RedShapeDecorator(new Circle())`) to add behaviors.",
+        },
         {
             "pair": "Decorator vs Strategy",
             "diff": "Decorator STACKS multiple behaviors on top of a base object (`new Sugar(new Milk(new Coffee()))` — all run!). Strategy CHOOSES ONE mutually exclusive algorithm (`cart.pay(new PaypalStrategy())` OR `CreditCardStrategy` — only one runs!).",
@@ -1155,12 +2626,8 @@ DECISION_GUIDE = {
             "diff": "Adapter is a retrofit applied AFTER classes exist because their interfaces don't match. Bridge is designed UPFRONT to separate two independent class hierarchies (Abstraction × Implementation).",
         },
         {
-            "pair": "Decorator vs Proxy (Lab 4 Slide 15)",
-            "diff": "Both use composition & delegation. Proxy manages the lifecycle of its service object itself with the same interface (access control/lazy init). Decorator composition is controlled by the client to stack enhanced behaviors.",
-        },
-        {
-            "pair": "Bridge vs Strategy",
-            "diff": "Bridge is STRUCTURAL and decouples TWO full inheritance hierarchies (`Car/Plane` × `Gas/Electric`). Strategy is BEHAVIORAL and swaps interchangeable algorithms inside ONE Context (`ShoppingCart` → `PayPal/CreditCard`).",
+            "pair": "LSP vs ISP (SOLID Lab 2)",
+            "diff": "LSP is violated when a subclass breaks parent contract expectations (e.g., `ReadOnlyDocument extends Document` throwing on `save()`). ISP is violated when a fat interface forces implementers to define unused methods (e.g., `SimplePrinter` forced to implement `scan()`/`fax()`).",
         },
     ],
 }
